@@ -16,6 +16,7 @@
 # Description:
 #   Stubs for dynamically loading CUDA.
 
+load("@bazel_skylib//lib:selects.bzl", "selects")
 load(
     "@xla//xla/tsl/platform:rules_cc.bzl",
     "cc_library",
@@ -34,6 +35,14 @@ load("//xla/tsl/cuda:stub.bzl", "cuda_stub")
 
 package(
     licenses = ["notice"],
+)
+
+selects.config_setting_group(
+    name = "windows_cuda",
+    match_all = [
+        "//xla/tsl:windows",
+        "@local_config_cuda//cuda:cuda_tools",
+    ],
 )
 
 cuda_stub(
@@ -73,7 +82,10 @@ cc_library(
 
 alias(
     name = "cublas",  # buildifier: disable=duplicated-name
-    actual = if_cuda_libs("@cuda_cublas//:cublas", ":cublas_stub"),
+    actual = selects.with_or({
+        (":windows_cuda", "@local_config_cuda//cuda:cuda_tools_and_libs"): "@cuda_cublas//:cublas",
+        "//conditions:default": ":cublas_stub",
+    }),
     tags = [
         "cuda-only",
         "gpu",
@@ -112,7 +124,10 @@ cc_library(
 
 alias(
     name = "cublas_lt",
-    actual = if_cuda_libs("@cuda_cublas//:cublasLt", ":cublas_lt_stub"),
+    actual = selects.with_or({
+        (":windows_cuda", "@local_config_cuda//cuda:cuda_tools_and_libs"): "@cuda_cublas//:cublasLt",
+        "//conditions:default": ":cublas_lt_stub",
+    }),
     tags = [
         "cuda-only",
         "gpu",
