@@ -55,7 +55,7 @@ cc_library(
         "@com_google_absl//absl/base",
         "@com_google_absl//absl/base:core_headers",
         "@pybind11",
-        "@rules_python//python/cc:current_py_cc_headers",  # build_cleaner: keep; DNR: b/35864863
+        "//third_party/python_runtime:headers",  # build_cleaner: keep; DNR: b/35864863
     ],
 )
 
@@ -65,6 +65,6 @@ cc_library(
     hdrs = ["numpy.h"],
     deps = [
         "//third_party/py/numpy:headers",
-        "@rules_python//python/cc:current_py_cc_headers",
+        "//third_party/python_runtime:headers",
     ],
 )
