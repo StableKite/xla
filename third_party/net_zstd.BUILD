@@ -29,6 +29,14 @@ config_setting(
     ],
 )
 
+config_setting(
+    name = "windows_x86_64",
+    constraint_values = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:windows",
+    ],
+)
+
 cc_library(
     name = "zstdlib",
     srcs = glob([
@@ -39,6 +47,7 @@ cc_library(
         "decompress/*.c",
         "decompress/*.h",
     ]) + select({
+        ":windows_x86_64": [],
         ":x86_64": glob(["decompress/*_amd64.S"]),
         "//conditions:default": [],
     }),
@@ -46,6 +55,10 @@ cc_library(
         "*.h",
     ]),
     includes = ["."],
+    local_defines = select({
+        ":windows_x86_64": ["ZSTD_DISABLE_ASM"],
+        "//conditions:default": [],
+    }),
 )
 
 alias(
