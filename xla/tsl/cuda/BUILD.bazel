@@ -584,7 +584,10 @@ cc_library(
 
 alias(
     name = "nvml",  # buildifier: disable=duplicated-name
-    actual = ":nvml_stub",
+    actual = select({
+        "//xla/tsl:windows": "@cuda_nvml//:nvml",
+        "//conditions:default": ":nvml_stub",
+    }),
     tags = [
         "cuda-only",
         "gpu",
