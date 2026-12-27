@@ -90,7 +90,7 @@ cc_library(
         "@com_google_absl//absl/log",
         "@com_google_absl//absl/status",
         "@com_google_absl//absl/status:statusor",
-        "@rules_python//python/cc:current_py_cc_headers",  # buildcleaner: keep
+        "//third_party/python_runtime:headers",  # buildcleaner: keep
         "@tsl//tsl/profiler/lib:profiler_interface",
         "@tsl//tsl/profiler/protobuf:xplane_proto_cc",
     ],
