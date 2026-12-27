@@ -623,7 +623,10 @@ cc_library(
 
 alias(
     name = "nvrtc",  # buildifier: disable=duplicated-name
-    actual = ":nvrtc_stub",
+    actual = select({
+        "//xla/tsl:windows": "@cuda_nvrtc//:nvrtc",
+        "//conditions:default": ":nvrtc_stub",
+    }),
     tags = [
         "cuda-only",
         "gpu",
