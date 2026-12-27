@@ -654,7 +654,10 @@ cc_library(
         "@com_google_absl//absl/strings:string_view",
         "@local_config_cuda//cuda:cuda_headers",
         "@local_config_cuda//cuda:cudnn_header",
-    ],
+    ] + select({
+        "//xla/tsl:windows": ["//xla/tsl/cuda:cudnn"],
+        "//conditions:default": [],
+    }),
 )
 
 xla_cc_test(

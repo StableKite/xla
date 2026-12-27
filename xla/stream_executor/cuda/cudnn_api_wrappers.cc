@@ -15,8 +15,6 @@ limitations under the License.
 
 #include "xla/stream_executor/cuda/cudnn_api_wrappers.h"
 
-#include <sys/resource.h>
-
 #include <string>
 
 #include "absl/status/status.h"
@@ -79,6 +77,7 @@ absl::Status ToStatus(cudnnStatus_t status, absl::string_view detail) {
                    detail.empty() ? "" : absl::StrCat(":", detail)));
 }
 
+#if !defined(_WIN32)
 // cudnnGetProperty is forward declared as a weak symbol such that XLA-internal
 // targets can depend on this wrapper library without linking the
 // cudnn_plugin. This is mainly relevant for unit tests that use the CUDA
@@ -86,6 +85,7 @@ absl::Status ToStatus(cudnnStatus_t status, absl::string_view detail) {
 // on cudnn.
 extern "C" [[gnu::weak]] cudnnStatus_t cudnnGetProperty(
     libraryPropertyType type, int* value);
+#endif
 
 static libraryPropertyType ToLibraryPropertyType(CudnnProperty type) {
   switch (type) {
@@ -99,9 +99,11 @@ static libraryPropertyType ToLibraryPropertyType(CudnnProperty type) {
 }
 
 absl::StatusOr<int> GetCudnnProperty(CudnnProperty type) {
+#if !defined(_WIN32)
   if (!cudnnGetProperty) {
     return absl::NotFoundError("cuDNN is not linked into the application.");
   }
+#endif
   int value{};
   ABSL_RETURN_IF_ERROR(
       ToStatus(cudnnGetProperty(ToLibraryPropertyType(type), &value)));
