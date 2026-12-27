@@ -1,8 +1,21 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+
 licenses(["notice"])  # New BSD, Python Software Foundation
 
 package(default_visibility = ["//visibility:public"])
 
-alias(
+config_setting(
+    name = "windows_free_threaded_python",
+    constraint_values = ["@platforms//os:windows"],
+    flag_values = {"@rules_python//python/config_settings:py_freethreaded": "yes"},
+)
+
+cc_library(
     name = "headers",
-    actual = "@rules_python//python/cc:current_py_cc_headers",
+    # CPython's Windows headers require the extension to select this ABI.
+    defines = select({
+        ":windows_free_threaded_python": ["Py_GIL_DISABLED=1"],
+        "//conditions:default": [],
+    }),
+    deps = ["@rules_python//python/cc:current_py_cc_headers"],
 )
