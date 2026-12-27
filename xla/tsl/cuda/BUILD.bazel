@@ -141,7 +141,7 @@ cuda_stub(
 )
 
 cc_library(
-    name = "cuda",  # buildifier: disable=duplicated-name
+    name = "cuda_driver_stub",
     srcs = if_cuda_is_configured([
         "cuda_stub.cc",
         "cuda.tramp.S",
@@ -162,6 +162,16 @@ cc_library(
         "@tsl//tsl/platform:dso_loader",
         "@tsl//tsl/platform:load_library",
     ]),
+)
+
+alias(
+    name = "cuda",  # buildifier: disable=duplicated-name
+    actual = select({
+        ":windows_cuda": "@cuda_cudart//:cuda_driver",
+        "//conditions:default": ":cuda_driver_stub",
+    }),
+    tags = ["cuda-only", "gpu"],
+    visibility = ["//visibility:public"],
 )
 
 cuda_stub(
@@ -209,7 +219,10 @@ cc_library(
 
 alias(
     name = "cudart",  # buildifier: disable=duplicated-name
-    actual = if_cuda_libs("@cuda_cudart//:cudart", ":cudart_stub"),
+    actual = selects.with_or({
+        (":windows_cuda", "@local_config_cuda//cuda:cuda_tools_and_libs"): "@cuda_cudart//:cudart",
+        "//conditions:default": ":cudart_stub",
+    }),
     tags = [
         "cuda-only",
         "gpu",
@@ -251,7 +264,10 @@ cc_library(
 
 alias(
     name = "cudnn",  # buildifier: disable=duplicated-name
-    actual = if_cuda_libs("@cuda_cudnn//:cudnn", ":cudnn_stub"),
+    actual = selects.with_or({
+        (":windows_cuda", "@local_config_cuda//cuda:cuda_tools_and_libs"): "@cuda_cudnn//:cudnn",
+        "//conditions:default": ":cudnn_stub",
+    }),
     tags = [
         "cuda-only",
         "gpu",
@@ -325,7 +341,10 @@ cc_library(
 
 alias(
     name = "cufft",  # buildifier: disable=duplicated-name
-    actual = if_cuda_libs("@cuda_cufft//:cufft", ":cufft_stub"),
+    actual = selects.with_or({
+        (":windows_cuda", "@local_config_cuda//cuda:cuda_tools_and_libs"): "@cuda_cufft//:cufft",
+        "//conditions:default": ":cufft_stub",
+    }),
     tags = [
         "cuda-only",
         "gpu",
@@ -371,7 +390,10 @@ cc_library(
 
 alias(
     name = "cupti",  # buildifier: disable=duplicated-name
-    actual = if_cuda_libs("@cuda_cupti//:cupti", ":cupti_stub"),
+    actual = selects.with_or({
+        (":windows_cuda", "@local_config_cuda//cuda:cuda_tools_and_libs"): "@cuda_cupti//:cupti",
+        "//conditions:default": ":cupti_stub",
+    }),
     tags = [
         "cuda-only",
         "gpu",
@@ -415,7 +437,10 @@ cc_library(
 
 alias(
     name = "cusolver",  # buildifier: disable=duplicated-name
-    actual = if_cuda_libs("@cuda_cusolver//:cusolver", ":cusolver_stub"),
+    actual = selects.with_or({
+        (":windows_cuda", "@local_config_cuda//cuda:cuda_tools_and_libs"): "@cuda_cusolver//:cusolver",
+        "//conditions:default": ":cusolver_stub",
+    }),
     tags = [
         "cuda-only",
         "gpu",
@@ -460,7 +485,10 @@ cc_library(
 
 alias(
     name = "cusparse",  # buildifier: disable=duplicated-name
-    actual = if_cuda_libs("@cuda_cusparse//:cusparse", ":cusparse_stub"),
+    actual = selects.with_or({
+        (":windows_cuda", "@local_config_cuda//cuda:cuda_tools_and_libs"): "@cuda_cusparse//:cusparse",
+        "//conditions:default": ":cusparse_stub",
+    }),
     tags = [
         "cuda-only",
         "gpu",
@@ -560,7 +588,10 @@ cc_library(
 
 alias(
     name = "nvjitlink",  # buildifier: disable=duplicated-name
-    actual = if_cuda_libs("@cuda_nvjitlink//:nvjitlink", ":nvjitlink_stub"),
+    actual = selects.with_or({
+        (":windows_cuda", "@local_config_cuda//cuda:cuda_tools_and_libs"): "@cuda_nvjitlink//:nvjitlink",
+        "//conditions:default": ":nvjitlink_stub",
+    }),
     tags = [
         "cuda-only",
         "gpu",
