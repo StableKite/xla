@@ -3809,6 +3809,7 @@ xla_cc_test(
         "@com_google_absl//absl/types:span",
         "@com_google_googletest//:gtest_main",
         "@net_zstd//:zstd",
+        "@llvm-project//llvm:BinaryFormat",
     ],
 )
 
@@ -3868,6 +3869,7 @@ cc_library(
         "@com_google_absl//absl/strings:string_view",
         "@com_google_absl//absl/types:span",
         "@net_zstd//:zstd",
+        "@llvm-project//llvm:BinaryFormat",
     ],
 )
 
@@ -3891,6 +3893,7 @@ xla_cc_test(
         "@com_google_absl//absl/types:span",
         "@com_google_googletest//:gtest_main",
         "@net_zstd//:zstd",
+        "@llvm-project//llvm:BinaryFormat",
     ],
 )
 

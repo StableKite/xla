@@ -15,7 +15,6 @@ limitations under the License.
 
 #include "xla/stream_executor/cuda/cudart_kernel_registry_internal.h"
 
-#include <elf.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -32,6 +31,7 @@ limitations under the License.
 #include "absl/synchronization/blocking_counter.h"
 #include "absl/synchronization/notification.h"
 #include "absl/types/span.h"
+#include "llvm/BinaryFormat/ELF.h"
 #include "xla/stream_executor/cuda/cuda_compute_capability.h"
 #include "xla/stream_executor/cuda/cuda_fatbin.h"
 #include "xla/tsl/platform/env.h"
@@ -47,23 +47,23 @@ std::vector<uint8_t> CreateMinimalCubin(uint8_t abi_version, uint32_t flags,
                                         size_t total_size = 128,
                                         uint8_t marker = 0) {
   std::vector<uint8_t> cubin(total_size, marker);
-  Elf64_Ehdr header{};
+  llvm::ELF::Elf64_Ehdr header{};
   header.e_ident[EI_MAG0] = 0x7f;
   header.e_ident[EI_MAG1] = 'E';
   header.e_ident[EI_MAG2] = 'L';
   header.e_ident[EI_MAG3] = 'F';
-  header.e_ident[EI_CLASS] = ELFCLASS64;
-  header.e_ident[EI_DATA] = ELFDATA2LSB;
-  header.e_ident[EI_VERSION] = EV_CURRENT;
-  header.e_ident[EI_ABIVERSION] = abi_version;
-  header.e_type = ET_EXEC;
+  header.e_ident[llvm::ELF::EI_CLASS] = llvm::ELF::ELFCLASS64;
+  header.e_ident[llvm::ELF::EI_DATA] = llvm::ELF::ELFDATA2LSB;
+  header.e_ident[llvm::ELF::EI_VERSION] = llvm::ELF::EV_CURRENT;
+  header.e_ident[llvm::ELF::EI_ABIVERSION] = abi_version;
+  header.e_type = llvm::ELF::ET_EXEC;
   header.e_machine = kElfMachineCuda;
-  header.e_version = EV_CURRENT;
+  header.e_version = llvm::ELF::EV_CURRENT;
   header.e_flags = flags;
-  header.e_ehsize = sizeof(Elf64_Ehdr);
-  header.e_shoff = total_size - sizeof(Elf64_Shdr);
+  header.e_ehsize = sizeof(llvm::ELF::Elf64_Ehdr);
+  header.e_shoff = total_size - sizeof(llvm::ELF::Elf64_Shdr);
   header.e_shnum = 1;
-  header.e_shentsize = sizeof(Elf64_Shdr);
+  header.e_shentsize = sizeof(llvm::ELF::Elf64_Shdr);
   std::memcpy(cubin.data(), &header, sizeof(header));
   return cubin;
 }

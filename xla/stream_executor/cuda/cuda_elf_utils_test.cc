@@ -15,7 +15,6 @@ limitations under the License.
 
 #include "xla/stream_executor/cuda/cuda_elf_utils.h"
 
-#include <elf.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
@@ -32,6 +31,7 @@ limitations under the License.
 #include "absl/status/status_matchers.h"
 #include "absl/status/statusor.h"
 #include "absl/types/span.h"
+#include "llvm/BinaryFormat/ELF.h"
 #include "xla/stream_executor/cuda/cuda_compute_capability.h"
 #include "xla/stream_executor/cuda/cuda_fatbin.h"
 #include "xla/tsl/platform/lz4.h"
@@ -47,32 +47,32 @@ using ::testing::ElementsAre;
 using ::testing::HasSubstr;
 using ::testing::IsEmpty;
 
-Elf64_Ehdr MakeElfHeader(uint8_t abi_version, uint32_t flags) {
-  Elf64_Ehdr header{};
+llvm::ELF::Elf64_Ehdr MakeElfHeader(uint8_t abi_version, uint32_t flags) {
+  llvm::ELF::Elf64_Ehdr header{};
   header.e_ident[EI_MAG0] = 0x7f;
   header.e_ident[EI_MAG1] = 'E';
   header.e_ident[EI_MAG2] = 'L';
   header.e_ident[EI_MAG3] = 'F';
-  header.e_ident[EI_CLASS] = ELFCLASS64;
-  header.e_ident[EI_DATA] = ELFDATA2LSB;
-  header.e_ident[EI_VERSION] = EV_CURRENT;
-  header.e_ident[EI_ABIVERSION] = abi_version;
-  header.e_type = ET_EXEC;
+  header.e_ident[llvm::ELF::EI_CLASS] = llvm::ELF::ELFCLASS64;
+  header.e_ident[llvm::ELF::EI_DATA] = llvm::ELF::ELFDATA2LSB;
+  header.e_ident[llvm::ELF::EI_VERSION] = llvm::ELF::EV_CURRENT;
+  header.e_ident[llvm::ELF::EI_ABIVERSION] = abi_version;
+  header.e_type = llvm::ELF::ET_EXEC;
   header.e_machine = 190;  // EM_CUDA
-  header.e_version = EV_CURRENT;
+  header.e_version = llvm::ELF::EV_CURRENT;
   header.e_flags = flags;
-  header.e_ehsize = sizeof(Elf64_Ehdr);
-  header.e_shentsize = sizeof(Elf64_Shdr);
+  header.e_ehsize = sizeof(llvm::ELF::Elf64_Ehdr);
+  header.e_shentsize = sizeof(llvm::ELF::Elf64_Shdr);
   return header;
 }
 
-absl::Span<const uint8_t> AsBytes(const Elf64_Ehdr& header) {
+absl::Span<const uint8_t> AsBytes(const llvm::ELF::Elf64_Ehdr& header) {
   return absl::Span<const uint8_t>(reinterpret_cast<const uint8_t*>(&header),
                                    sizeof(header));
 }
 
 TEST(CudaElfUtilsTest, IsCudaElfValid) {
-  Elf64_Ehdr header = MakeElfHeader(/*abi_version=*/7, /*flags=*/0x50);
+  llvm::ELF::Elf64_Ehdr header = MakeElfHeader(/*abi_version=*/7, /*flags=*/0x50);
   EXPECT_TRUE(IsCudaElf(AsBytes(header)));
 }
 
@@ -80,19 +80,19 @@ TEST(CudaElfUtilsTest, IsCudaElfInvalid) {
   uint8_t short_buf[10] = {0};
   EXPECT_FALSE(IsCudaElf(short_buf));
 
-  Elf64_Ehdr bad_magic = MakeElfHeader(7, 0x50);
+  llvm::ELF::Elf64_Ehdr bad_magic = MakeElfHeader(7, 0x50);
   bad_magic.e_ident[EI_MAG1] = 'X';
   EXPECT_FALSE(IsCudaElf(AsBytes(bad_magic)));
 
-  Elf64_Ehdr elf32 = MakeElfHeader(7, 0x50);
-  elf32.e_ident[EI_CLASS] = ELFCLASS32;
+  llvm::ELF::Elf64_Ehdr elf32 = MakeElfHeader(7, 0x50);
+  elf32.e_ident[llvm::ELF::EI_CLASS] = llvm::ELF::ELFCLASS32;
   EXPECT_FALSE(IsCudaElf(AsBytes(elf32)));
 
-  Elf64_Ehdr elf_msb = MakeElfHeader(7, 0x50);
-  elf_msb.e_ident[EI_DATA] = ELFDATA2MSB;
+  llvm::ELF::Elf64_Ehdr elf_msb = MakeElfHeader(7, 0x50);
+  elf_msb.e_ident[llvm::ELF::EI_DATA] = llvm::ELF::ELFDATA2MSB;
   EXPECT_FALSE(IsCudaElf(AsBytes(elf_msb)));
 
-  Elf64_Ehdr non_cuda = MakeElfHeader(7, 0x50);
+  llvm::ELF::Elf64_Ehdr non_cuda = MakeElfHeader(7, 0x50);
   non_cuda.e_machine = 62;  // EM_X86_64
   EXPECT_FALSE(IsCudaElf(AsBytes(non_cuda)));
 }
@@ -132,18 +132,18 @@ TEST(CudaElfUtilsTest, IsFatbinInvalid) {
       reinterpret_cast<const uint8_t*>(&bad_header_size),
       sizeof(bad_header_size))));
 
-  Elf64_Ehdr elf = MakeElfHeader(7, 0x50);
+  llvm::ELF::Elf64_Ehdr elf = MakeElfHeader(7, 0x50);
   EXPECT_FALSE(IsFatbin(AsBytes(elf)));
 }
 
 TEST(CudaElfUtilsTest, CudaElfSizeCalculations) {
-  Elf64_Ehdr header = MakeElfHeader(7, 0x50);
+  llvm::ELF::Elf64_Ehdr header = MakeElfHeader(7, 0x50);
   header.e_shoff = 200;
   header.e_shnum = 5;
-  header.e_shentsize = sizeof(Elf64_Shdr);
+  header.e_shentsize = sizeof(llvm::ELF::Elf64_Shdr);
   header.e_phoff = 64;
   header.e_phnum = 2;
-  header.e_phentsize = sizeof(Elf64_Phdr);
+  header.e_phentsize = sizeof(llvm::ELF::Elf64_Phdr);
 
   std::vector<uint8_t> buffer(600, 0);
   std::memcpy(buffer.data(), &header, sizeof(header));
@@ -154,41 +154,41 @@ TEST(CudaElfUtilsTest, CudaElfSizeCalculations) {
   EXPECT_EQ(CudaElfSize(truncated), std::nullopt);
 
   absl::Span<const uint8_t> too_small =
-      absl::MakeConstSpan(buffer).first(sizeof(Elf64_Ehdr) - 1);
+      absl::MakeConstSpan(buffer).first(sizeof(llvm::ELF::Elf64_Ehdr) - 1);
   EXPECT_EQ(CudaElfSize(too_small), std::nullopt);
 
   // Overflow / wrap-around tests
-  Elf64_Ehdr overflow_shoff = header;
-  overflow_shoff.e_shoff = std::numeric_limits<Elf64_Off>::max() - 10;
+  llvm::ELF::Elf64_Ehdr overflow_shoff = header;
+  overflow_shoff.e_shoff = std::numeric_limits<llvm::ELF::Elf64_Off>::max() - 10;
   std::memcpy(buffer.data(), &overflow_shoff, sizeof(overflow_shoff));
   EXPECT_EQ(CudaElfSize(buffer), std::nullopt);
 
-  Elf64_Ehdr overflow_phoff = header;
-  overflow_phoff.e_phoff = std::numeric_limits<Elf64_Off>::max() - 10;
+  llvm::ELF::Elf64_Ehdr overflow_phoff = header;
+  overflow_phoff.e_phoff = std::numeric_limits<llvm::ELF::Elf64_Off>::max() - 10;
   std::memcpy(buffer.data(), &overflow_phoff, sizeof(overflow_phoff));
   EXPECT_EQ(CudaElfSize(buffer), std::nullopt);
 }
 
 TEST(CudaElfUtilsTest, CudaElfSmArchAbiV1StandardSm) {
-  Elf64_Ehdr header_sm70 = MakeElfHeader(/*abi_version=*/7, /*flags=*/0x46);
+  llvm::ELF::Elf64_Ehdr header_sm70 = MakeElfHeader(/*abi_version=*/7, /*flags=*/0x46);
   EXPECT_THAT(CudaElfSmArch(header_sm70),
               IsOkAndHolds(CudaComputeCapability(7, 0)));
 
-  Elf64_Ehdr header_sm80 = MakeElfHeader(/*abi_version=*/7, /*flags=*/0x50);
+  llvm::ELF::Elf64_Ehdr header_sm80 = MakeElfHeader(/*abi_version=*/7, /*flags=*/0x50);
   EXPECT_THAT(CudaElfSmArch(header_sm80),
               IsOkAndHolds(CudaComputeCapability(8, 0)));
 
-  Elf64_Ehdr header_sm89 = MakeElfHeader(/*abi_version=*/7, /*flags=*/0x59);
+  llvm::ELF::Elf64_Ehdr header_sm89 = MakeElfHeader(/*abi_version=*/7, /*flags=*/0x59);
   EXPECT_THAT(CudaElfSmArch(header_sm89),
               IsOkAndHolds(CudaComputeCapability(8, 9)));
 
-  Elf64_Ehdr header_sm90 = MakeElfHeader(/*abi_version=*/7, /*flags=*/0x5a);
+  llvm::ELF::Elf64_Ehdr header_sm90 = MakeElfHeader(/*abi_version=*/7, /*flags=*/0x5a);
   EXPECT_THAT(CudaElfSmArch(header_sm90),
               IsOkAndHolds(CudaComputeCapability(9, 0)));
 }
 
 TEST(CudaElfUtilsTest, CudaElfSmArchAbiV1Accelerated) {
-  Elf64_Ehdr header = MakeElfHeader(/*abi_version=*/7, /*flags=*/0x5a | 0x800);
+  llvm::ELF::Elf64_Ehdr header = MakeElfHeader(/*abi_version=*/7, /*flags=*/0x5a | 0x800);
   EXPECT_THAT(
       CudaElfSmArch(header),
       IsOkAndHolds(CudaComputeCapability(
@@ -197,12 +197,12 @@ TEST(CudaElfUtilsTest, CudaElfSmArchAbiV1Accelerated) {
 }
 
 TEST(CudaElfUtilsTest, CudaElfSmArchAbiV1VirtualSm) {
-  Elf64_Ehdr header_virtual =
+  llvm::ELF::Elf64_Ehdr header_virtual =
       MakeElfHeader(/*abi_version=*/7, /*flags=*/0x50 << 16);
   EXPECT_THAT(CudaElfSmArch(header_virtual),
               IsOkAndHolds(CudaComputeCapability(8, 0)));
 
-  Elf64_Ehdr header_virtual_acc =
+  llvm::ELF::Elf64_Ehdr header_virtual_acc =
       MakeElfHeader(/*abi_version=*/7, /*flags=*/(0x5a << 16) | 0x800);
   EXPECT_THAT(
       CudaElfSmArch(header_virtual_acc),
@@ -210,31 +210,31 @@ TEST(CudaElfUtilsTest, CudaElfSmArchAbiV1VirtualSm) {
           9, 0,
           CudaComputeCapability::FeatureExtension::kAcceleratedFeatures)));
 
-  Elf64_Ehdr header_both =
+  llvm::ELF::Elf64_Ehdr header_both =
       MakeElfHeader(/*abi_version=*/7, /*flags=*/0x50 | (0x5a << 16));
   EXPECT_THAT(CudaElfSmArch(header_both),
               IsOkAndHolds(CudaComputeCapability(8, 0)));
 }
 
 TEST(CudaElfUtilsTest, CudaElfSmArchAbiV2StandardSm) {
-  Elf64_Ehdr header_sm100 =
+  llvm::ELF::Elf64_Ehdr header_sm100 =
       MakeElfHeader(/*abi_version=*/8, /*flags=*/0x64 << 8);
   EXPECT_THAT(CudaElfSmArch(header_sm100),
               IsOkAndHolds(CudaComputeCapability(10, 0)));
 
-  Elf64_Ehdr header_sm101 =
+  llvm::ELF::Elf64_Ehdr header_sm101 =
       MakeElfHeader(/*abi_version=*/8, /*flags=*/0x65 << 8);
   EXPECT_THAT(CudaElfSmArch(header_sm101),
               IsOkAndHolds(CudaComputeCapability(10, 1)));
 
-  Elf64_Ehdr header_sm120 =
+  llvm::ELF::Elf64_Ehdr header_sm120 =
       MakeElfHeader(/*abi_version=*/8, /*flags=*/0x78 << 8);
   EXPECT_THAT(CudaElfSmArch(header_sm120),
               IsOkAndHolds(CudaComputeCapability(12, 0)));
 }
 
 TEST(CudaElfUtilsTest, CudaElfSmArchAbiV2Accelerated) {
-  Elf64_Ehdr header_sm100a =
+  llvm::ELF::Elf64_Ehdr header_sm100a =
       MakeElfHeader(/*abi_version=*/8, /*flags=*/(0x64 << 8) | 0x8);
   EXPECT_THAT(
       CudaElfSmArch(header_sm100a),
@@ -242,7 +242,7 @@ TEST(CudaElfUtilsTest, CudaElfSmArchAbiV2Accelerated) {
           10, 0,
           CudaComputeCapability::FeatureExtension::kAcceleratedFeatures)));
 
-  Elf64_Ehdr header_sm103a =
+  llvm::ELF::Elf64_Ehdr header_sm103a =
       MakeElfHeader(/*abi_version=*/8, /*flags=*/(0x67 << 8) | 0x8);
   EXPECT_THAT(
       CudaElfSmArch(header_sm103a),
@@ -252,12 +252,12 @@ TEST(CudaElfUtilsTest, CudaElfSmArchAbiV2Accelerated) {
 }
 
 TEST(CudaElfUtilsTest, CudaElfSmArchAbiV2VirtualSm) {
-  Elf64_Ehdr header_virtual =
+  llvm::ELF::Elf64_Ehdr header_virtual =
       MakeElfHeader(/*abi_version=*/8, /*flags=*/0x64 << 16);
   EXPECT_THAT(CudaElfSmArch(header_virtual),
               IsOkAndHolds(CudaComputeCapability(10, 0)));
 
-  Elf64_Ehdr header_virtual_acc =
+  llvm::ELF::Elf64_Ehdr header_virtual_acc =
       MakeElfHeader(/*abi_version=*/8, /*flags=*/(0x64 << 16) | 0x8);
   EXPECT_THAT(
       CudaElfSmArch(header_virtual_acc),
@@ -265,7 +265,7 @@ TEST(CudaElfUtilsTest, CudaElfSmArchAbiV2VirtualSm) {
           10, 0,
           CudaComputeCapability::FeatureExtension::kAcceleratedFeatures)));
 
-  Elf64_Ehdr header_both = MakeElfHeader(
+  llvm::ELF::Elf64_Ehdr header_both = MakeElfHeader(
       /*abi_version=*/8, /*flags=*/(0x64 << 8) | (0x64 << 16));
   EXPECT_THAT(CudaElfSmArch(header_both),
               IsOkAndHolds(CudaComputeCapability(10, 0)));
@@ -273,22 +273,22 @@ TEST(CudaElfUtilsTest, CudaElfSmArchAbiV2VirtualSm) {
 
 TEST(CudaElfUtilsTest, CudaElfSmArchErrors) {
   // Invalid ABI version
-  Elf64_Ehdr header_invalid_abi0 =
+  llvm::ELF::Elf64_Ehdr header_invalid_abi0 =
       MakeElfHeader(/*abi_version=*/0, /*flags=*/0x50);
   EXPECT_THAT(CudaElfSmArch(header_invalid_abi0),
               StatusIs(absl::StatusCode::kInvalidArgument));
 
-  Elf64_Ehdr header_invalid_abi9 =
+  llvm::ELF::Elf64_Ehdr header_invalid_abi9 =
       MakeElfHeader(/*abi_version=*/9, /*flags=*/0x50);
   EXPECT_THAT(CudaElfSmArch(header_invalid_abi9),
               StatusIs(absl::StatusCode::kInvalidArgument));
 
   // No SM architecture set
-  Elf64_Ehdr header_no_sm_v1 = MakeElfHeader(/*abi_version=*/7, /*flags=*/0);
+  llvm::ELF::Elf64_Ehdr header_no_sm_v1 = MakeElfHeader(/*abi_version=*/7, /*flags=*/0);
   EXPECT_THAT(CudaElfSmArch(header_no_sm_v1),
               StatusIs(absl::StatusCode::kInvalidArgument));
 
-  Elf64_Ehdr header_no_sm_v2 = MakeElfHeader(/*abi_version=*/8, /*flags=*/0);
+  llvm::ELF::Elf64_Ehdr header_no_sm_v2 = MakeElfHeader(/*abi_version=*/8, /*flags=*/0);
   EXPECT_THAT(CudaElfSmArch(header_no_sm_v2),
               StatusIs(absl::StatusCode::kInvalidArgument));
 }
@@ -337,10 +337,10 @@ TEST(CudaElfUtilsTest, CanRunOn) {
 std::vector<uint8_t> CreateMinimalCubin(uint8_t abi_version, uint32_t flags,
                                         size_t total_size = 128) {
   std::vector<uint8_t> cubin(total_size, 0);
-  Elf64_Ehdr header = MakeElfHeader(abi_version, flags);
-  header.e_shoff = total_size - sizeof(Elf64_Shdr);
+  llvm::ELF::Elf64_Ehdr header = MakeElfHeader(abi_version, flags);
+  header.e_shoff = total_size - sizeof(llvm::ELF::Elf64_Shdr);
   header.e_shnum = 1;
-  header.e_shentsize = sizeof(Elf64_Shdr);
+  header.e_shentsize = sizeof(llvm::ELF::Elf64_Shdr);
   std::memcpy(cubin.data(), &header, sizeof(header));
   return cubin;
 }
@@ -762,9 +762,9 @@ TEST(CudaElfUtilsTest, FindCubinForArchFatbinInvalidDecompressedElf) {
               StatusIs(absl::StatusCode::kInvalidArgument,
                        HasSubstr("not a valid CUDA ELF")));
 
-  // Valid Zstd payload whose ELF header claims a size smaller than Elf64_Ehdr.
+  // Valid Zstd payload whose ELF header claims a size smaller than llvm::ELF::Elf64_Ehdr.
   std::vector<uint8_t> undersized_elf(128, 0);
-  Elf64_Ehdr bad_elf_hdr = MakeElfHeader(/*abi_version=*/7, /*flags=*/0x50);
+  llvm::ELF::Elf64_Ehdr bad_elf_hdr = MakeElfHeader(/*abi_version=*/7, /*flags=*/0x50);
   bad_elf_hdr.e_shoff = 0;
   bad_elf_hdr.e_shnum = 1;
   bad_elf_hdr.e_shentsize = 10;
@@ -1193,7 +1193,7 @@ std::vector<uint8_t> BuildSyntheticCubinForAttributesTest(
   generic_info.insert(generic_info.end(), s_bytes, s_bytes + 4);
   generic_info.insert(generic_info.end(), r_bytes, r_bytes + 4);
 
-  std::vector<uint8_t> cubin(sizeof(Elf64_Ehdr), 0);
+  std::vector<uint8_t> cubin(sizeof(llvm::ELF::Elf64_Ehdr), 0);
 
   auto append_data = [&](const void* data, size_t size,
                          size_t align = 8) -> uint64_t {
@@ -1212,32 +1212,32 @@ std::vector<uint8_t> BuildSyntheticCubinForAttributesTest(
   uint64_t off_gen_info_data =
       append_data(generic_info.data(), generic_info.size());
 
-  std::vector<Elf64_Shdr> sections(7);
+  std::vector<llvm::ELF::Elf64_Shdr> sections(7);
   sections[1].sh_name = off_shstrtab;
-  sections[1].sh_type = SHT_STRTAB;
+  sections[1].sh_type = llvm::ELF::SHT_STRTAB;
   sections[1].sh_offset = off_strtab_data;
   sections[1].sh_size = strtab.size();
 
   sections[2].sh_name = off_text;
-  sections[2].sh_type = SHT_PROGBITS;
+  sections[2].sh_type = llvm::ELF::SHT_PROGBITS;
   sections[2].sh_info = (32 << 24) | sym_index;
   sections[2].sh_flags = (3 << 20);
 
   sections[3].sh_name = off_shared;
-  sections[3].sh_type = SHT_NOBITS;
+  sections[3].sh_type = llvm::ELF::SHT_NOBITS;
   sections[3].sh_size = 2048;
 
   sections[4].sh_name = off_const;
-  sections[4].sh_type = SHT_PROGBITS;
+  sections[4].sh_type = llvm::ELF::SHT_PROGBITS;
   sections[4].sh_size = 512;
 
   sections[5].sh_name = off_info;
-  sections[5].sh_type = SHT_PROGBITS;
+  sections[5].sh_type = llvm::ELF::SHT_PROGBITS;
   sections[5].sh_offset = off_info_data;
   sections[5].sh_size = per_kernel_info.size();
 
   sections[6].sh_name = off_gen_info;
-  sections[6].sh_type = SHT_PROGBITS;
+  sections[6].sh_type = llvm::ELF::SHT_PROGBITS;
   sections[6].sh_offset = off_gen_info_data;
   sections[6].sh_size = generic_info.size();
 
@@ -1245,13 +1245,13 @@ std::vector<uint8_t> BuildSyntheticCubinForAttributesTest(
     cubin.push_back(0);
   }
   uint64_t shoff =
-      append_data(sections.data(), sections.size() * sizeof(Elf64_Shdr),
+      append_data(sections.data(), sections.size() * sizeof(llvm::ELF::Elf64_Shdr),
                   /*align=*/1);
 
-  Elf64_Ehdr header = MakeElfHeader(7, 0x5a);
+  llvm::ELF::Elf64_Ehdr header = MakeElfHeader(7, 0x5a);
   header.e_shoff = shoff;
   header.e_shnum = sections.size();
-  header.e_shentsize = sizeof(Elf64_Shdr);
+  header.e_shentsize = sizeof(llvm::ELF::Elf64_Shdr);
   header.e_shstrndx = 1;
   std::memcpy(cubin.data(), &header, sizeof(header));
   return cubin;
@@ -1298,11 +1298,11 @@ TEST(CudaElfUtilsTest, ParseFuncAttributesFromCubinWrapAroundChecks) {
 
   // 1. CUBIN with overflowing section table offset
   {
-    std::vector<uint8_t> cubin(sizeof(Elf64_Ehdr), 0);
-    Elf64_Ehdr header = MakeElfHeader(7, 0x5a);
-    header.e_shoff = std::numeric_limits<Elf64_Off>::max() - 10;
+    std::vector<uint8_t> cubin(sizeof(llvm::ELF::Elf64_Ehdr), 0);
+    llvm::ELF::Elf64_Ehdr header = MakeElfHeader(7, 0x5a);
+    header.e_shoff = std::numeric_limits<llvm::ELF::Elf64_Off>::max() - 10;
     header.e_shnum = 5;
-    header.e_shentsize = sizeof(Elf64_Shdr);
+    header.e_shentsize = sizeof(llvm::ELF::Elf64_Shdr);
     header.e_shstrndx = 1;
     std::memcpy(cubin.data(), &header, sizeof(header));
     EXPECT_THAT(ParseFuncAttributesFromCubin(cubin, kernel_name, cc),
@@ -1312,16 +1312,16 @@ TEST(CudaElfUtilsTest, ParseFuncAttributesFromCubinWrapAroundChecks) {
 
   // 2. CUBIN with overflowing string table offset/size
   {
-    std::vector<uint8_t> cubin(sizeof(Elf64_Ehdr) + 2 * sizeof(Elf64_Shdr), 0);
-    Elf64_Ehdr header = MakeElfHeader(7, 0x5a);
-    header.e_shoff = sizeof(Elf64_Ehdr);
+    std::vector<uint8_t> cubin(sizeof(llvm::ELF::Elf64_Ehdr) + 2 * sizeof(llvm::ELF::Elf64_Shdr), 0);
+    llvm::ELF::Elf64_Ehdr header = MakeElfHeader(7, 0x5a);
+    header.e_shoff = sizeof(llvm::ELF::Elf64_Ehdr);
     header.e_shnum = 2;
-    header.e_shentsize = sizeof(Elf64_Shdr);
+    header.e_shentsize = sizeof(llvm::ELF::Elf64_Shdr);
     header.e_shstrndx = 1;
     std::memcpy(cubin.data(), &header, sizeof(header));
 
-    Elf64_Shdr shdrs[2] = {};
-    shdrs[1].sh_offset = std::numeric_limits<Elf64_Off>::max() - 10;
+    llvm::ELF::Elf64_Shdr shdrs[2] = {};
+    shdrs[1].sh_offset = std::numeric_limits<llvm::ELF::Elf64_Off>::max() - 10;
     shdrs[1].sh_size = 20;
     std::memcpy(cubin.data() + header.e_shoff, shdrs, sizeof(shdrs));
 

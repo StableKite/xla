@@ -15,8 +15,6 @@ limitations under the License.
 
 #include "xla/stream_executor/cuda/cuda_elf_utils.h"
 
-#include <elf.h>
-
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -126,17 +124,17 @@ std::optional<ParsedFatEntry> ParseFatEntry(absl::Span<const uint8_t> data) {
 }  // namespace
 
 bool IsCudaElf(absl::Span<const uint8_t> data) {
-  if (data.size() < sizeof(Elf64_Ehdr)) {
+  if (data.size() < sizeof(llvm::ELF::Elf64_Ehdr)) {
     return false;
   }
   if (!(data[0] == 0x7f && data[1] == 'E' && data[2] == 'L' &&
         data[3] == 'F')) {
     return false;
   }
-  Elf64_Ehdr header;
+  llvm::ELF::Elf64_Ehdr header;
   std::memcpy(&header, data.data(), sizeof(header));
-  return header.e_ident[EI_CLASS] == ELFCLASS64 &&
-         header.e_ident[EI_DATA] == ELFDATA2LSB &&
+  return header.e_ident[llvm::ELF::EI_CLASS] == llvm::ELF::ELFCLASS64 &&
+         header.e_ident[llvm::ELF::EI_DATA] == llvm::ELF::ELFDATA2LSB &&
          header.e_machine == kElfMachineCuda;
 }
 
@@ -145,10 +143,10 @@ bool IsFatbin(absl::Span<const uint8_t> data) {
 }
 
 std::optional<size_t> CudaElfSize(absl::Span<const uint8_t> data) {
-  if (data.size() < sizeof(Elf64_Ehdr)) {
+  if (data.size() < sizeof(llvm::ELF::Elf64_Ehdr)) {
     return std::nullopt;
   }
-  Elf64_Ehdr header;
+  llvm::ELF::Elf64_Ehdr header;
   std::memcpy(&header, data.data(), sizeof(header));
   size_t sections_end = 0;
   if (header.e_shnum > 0) {
@@ -171,14 +169,14 @@ std::optional<size_t> CudaElfSize(absl::Span<const uint8_t> data) {
     segments_end = static_cast<size_t>(header.e_phoff) + segments_bytes;
   }
   size_t size = std::max(sections_end, segments_end);
-  if (size < sizeof(Elf64_Ehdr)) {
+  if (size < sizeof(llvm::ELF::Elf64_Ehdr)) {
     return std::nullopt;
   }
   return size;
 }
 
-absl::StatusOr<CudaComputeCapability> CudaElfSmArch(const Elf64_Ehdr& header) {
-  const uint8_t abi_version = header.e_ident[EI_ABIVERSION];
+absl::StatusOr<CudaComputeCapability> CudaElfSmArch(const llvm::ELF::Elf64_Ehdr& header) {
+  const uint8_t abi_version = header.e_ident[llvm::ELF::EI_ABIVERSION];
   uint32_t sm_number = 0;
   bool is_accelerated = false;
 
@@ -248,7 +246,7 @@ std::optional<ParsedCudaElf> ParseCudaElf(absl::Span<const uint8_t> candidate) {
   ParsedCudaElf parsed;
   parsed.size = *size;
   parsed.bytes = candidate.subspan(0, *size);
-  Elf64_Ehdr header;
+  llvm::ELF::Elf64_Ehdr header;
   std::memcpy(&header, parsed.bytes.data(), sizeof(header));
   absl::StatusOr<CudaComputeCapability> elf_cc = CudaElfSmArch(header);
   if (elf_cc.ok()) {
@@ -708,32 +706,32 @@ absl::StatusOr<CudaKernelFuncAttributes> ParseFuncAttributesFromCubin(
   CudaKernelFuncAttributes attrs;
   attrs.compute_capability = cc;
 
-  if (cubin.size() < sizeof(Elf64_Ehdr)) {
+  if (cubin.size() < sizeof(llvm::ELF::Elf64_Ehdr)) {
     return absl::InvalidArgumentError("CUBIN is too small to be an ELF file");
   }
-  Elf64_Ehdr header;
+  llvm::ELF::Elf64_Ehdr header;
   std::memcpy(&header, cubin.data(), sizeof(header));
 
   const size_t section_table_bytes =
-      static_cast<size_t>(header.e_shnum) * sizeof(Elf64_Shdr);
+      static_cast<size_t>(header.e_shnum) * sizeof(llvm::ELF::Elf64_Shdr);
   // Section headers are read via std::memcpy below, so e_shoff does not need
   // 8-byte alignment (e.g. CUDA 13.5 ptxas can emit e_shoff % 8 == 2).
-  if (header.e_shentsize != sizeof(Elf64_Shdr) ||
+  if (header.e_shentsize != sizeof(llvm::ELF::Elf64_Shdr) ||
       header.e_shstrndx >= header.e_shnum || header.e_shoff > cubin.size() ||
       section_table_bytes > cubin.size() - header.e_shoff) {
     return absl::InvalidArgumentError("CUBIN has an invalid section table");
   }
 
   auto read_section = [&](size_t index) {
-    Elf64_Shdr shdr;
+    llvm::ELF::Elf64_Shdr shdr;
     std::memcpy(&shdr,
-                cubin.data() + header.e_shoff + index * sizeof(Elf64_Shdr),
-                sizeof(Elf64_Shdr));
+                cubin.data() + header.e_shoff + index * sizeof(llvm::ELF::Elf64_Shdr),
+                sizeof(llvm::ELF::Elf64_Shdr));
     return shdr;
   };
 
   // Section-name string table.
-  const Elf64_Shdr strtab_section = read_section(header.e_shstrndx);
+  const llvm::ELF::Elf64_Shdr strtab_section = read_section(header.e_shstrndx);
   if (strtab_section.sh_offset > cubin.size() ||
       strtab_section.sh_size > cubin.size() - strtab_section.sh_offset) {
     return absl::InvalidArgumentError("CUBIN string table is out of bounds");
@@ -753,7 +751,7 @@ absl::StatusOr<CudaKernelFuncAttributes> ParseFuncAttributesFromCubin(
   absl::Span<const uint8_t> generic_nv_info;
 
   for (int i = 0; i < header.e_shnum; ++i) {
-    const Elf64_Shdr section = read_section(i);
+    const llvm::ELF::Elf64_Shdr section = read_section(i);
     absl::string_view name = NameAt(strtab, section.sh_name);
     if (name == text_name) {
       found_text = true;
@@ -825,8 +823,8 @@ std::optional<absl::Span<const uint8_t>> ParseFatBinaryOrElf(
   size_t total_size = 0;
   if (data_bytes[0] == 0x7f && data_bytes[1] == 'E' && data_bytes[2] == 'L' &&
       data_bytes[3] == 'F') {
-    Elf64_Ehdr elf_header;
-    std::memcpy(&elf_header, data_bytes, sizeof(Elf64_Ehdr));
+    llvm::ELF::Elf64_Ehdr elf_header;
+    std::memcpy(&elf_header, data_bytes, sizeof(llvm::ELF::Elf64_Ehdr));
     total_size = static_cast<size_t>(
         elf_header.e_shoff +
         (static_cast<uint64_t>(elf_header.e_shnum) * elf_header.e_shentsize));

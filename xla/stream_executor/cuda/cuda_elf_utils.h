@@ -16,8 +16,6 @@ limitations under the License.
 #ifndef XLA_STREAM_EXECUTOR_CUDA_CUDA_ELF_UTILS_H_
 #define XLA_STREAM_EXECUTOR_CUDA_CUDA_ELF_UTILS_H_
 
-#include <elf.h>
-
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -27,6 +25,7 @@ limitations under the License.
 #include "absl/status/statusor.h"
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
+#include "llvm/BinaryFormat/ELF.h"
 #include "xla/stream_executor/cuda/cuda_compute_capability.h"
 #include "xla/tsl/util/maybe_owning_span.h"
 
@@ -75,7 +74,7 @@ std::optional<size_t> CudaElfSize(absl::Span<const uint8_t> data);
 // (including accelerator and virtual SM architecture flags).
 // Returns an error status if the ELF header uses an unsupported ABI version
 // or does not encode a valid SM architecture.
-absl::StatusOr<CudaComputeCapability> CudaElfSmArch(const Elf64_Ehdr& header);
+absl::StatusOr<CudaComputeCapability> CudaElfSmArch(const llvm::ELF::Elf64_Ehdr& header);
 
 // Returns true if a binary CUBIN compiled for `kernel_cc` can run on a GPU with
 // compute capability `gpu_cc`.
