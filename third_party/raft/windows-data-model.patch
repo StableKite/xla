@@ -1,0 +1,28 @@
+--- a/cpp/include/raft/util/vectorized.cuh
++++ b/cpp/include/raft/util/vectorized.cuh
+@@ -217,0 +218 @@
++#if !defined(_WIN32)
+@@ -225,0 +227 @@
++#endif
+--- a/cpp/include/raft/util/device_atomics.cuh
++++ b/cpp/include/raft/util/device_atomics.cuh
+@@ -20,0 +21 @@
++#include <climits>
+@@ -241,0 +243 @@
++#if ULONG_MAX == ULLONG_MAX
+@@ -264,0 +267 @@
++#endif
+@@ -284,0 +288 @@
++#if ULONG_MAX == ULLONG_MAX
+@@ -307,0 +312 @@
++#endif
+--- a/cpp/include/raft/core/resource/custom_resource.hpp
++++ b/cpp/include/raft/core/resource/custom_resource.hpp
+@@ -75 +75 @@
+-  return res.get_resource<custom_resource>(resource_type::CUSTOM)->load<ResourceT>();
++  return res.get_resource<custom_resource>(resource_type::CUSTOM)->template load<ResourceT>();
+--- a/cpp/include/raft/core/mdspan.hpp
++++ b/cpp/include/raft/core/mdspan.hpp
+@@ -225 +225 @@
+-  return extents<IndexType, ((void)exts, dynamic_extent)...>{exts...};
++  return cuda::std::dextents<IndexType, sizeof...(Extents)>{exts...};

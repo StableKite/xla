@@ -53,8 +53,12 @@ def xla_repo():
         sha256 = RAFT_SHA256,
         strip_prefix = "raft-{version}".format(version = RAFT_VERSION),
         urls = tf_mirror_urls("https://github.com/rapidsai/raft/archive/refs/tags/v{version}.tar.gz".format(version = RAFT_VERSION)),
+        # Preserve the version metadata without shadowing the C++ <version> header.
+        patch_cmds = ["mv VERSION RAFT_VERSION.txt"],
         build_file = "//third_party/raft:raft.xla.BUILD",
         patch_file = [
+            "//third_party/raft:windows-cudart-utils.patch",
+            "//third_party/raft:windows-data-model.patch",
             "//third_party/raft:clang_cuda_intrinsics.h.patch",
             "//third_party/raft:pr-3212.patch",
             "//third_party/raft:logger_macros.hpp.patch",

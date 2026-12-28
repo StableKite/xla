@@ -1,0 +1,9 @@
+--- a/cpp/include/raft/util/cudart_utils.hpp
++++ b/cpp/include/raft/util/cudart_utils.hpp
+@@ -15,5 +15,3 @@
+ #include <cuda_runtime_api.h>
+-
+-#include <execinfo.h>
+-
++
+ #include <chrono>
