@@ -128,7 +128,10 @@ def _redefine_obj(ctx, cc_toolchain, objcopy, obj, register_with_cudart):
 
 def _redefine_cuda_register_syms_impl(ctx):
     cc_toolchain = find_cc_toolchain(ctx)
-    objcopy = _find_objcopy(cc_toolchain)
+    if ctx.attr.windows_objcopy:
+        objcopy = ctx.attr.windows_objcopy[DefaultInfo].files_to_run
+    else:
+        objcopy = _find_objcopy(cc_toolchain)
     feature_configuration = cc_common.configure_features(
         ctx = ctx,
         cc_toolchain = cc_toolchain,
@@ -185,6 +188,7 @@ _redefine_cuda_register_syms = rule(
         "linkstatic": attr.bool(default = False),
         "register_with_cudart": attr.bool(default = True),
         "src": attr.label(mandatory = True, providers = [CcInfo]),
+        "windows_objcopy": attr.label(cfg = "exec", executable = True),
     } | CC_TOOLCHAIN_ATTRS,
     fragments = ["cpp"],
     toolchains = use_cc_toolchain(),
@@ -257,6 +261,12 @@ def embeddable_cuda_library(name, register_with_cudart = True, **kwargs):
         alwayslink = alwayslink,
         linkstatic = linkstatic,
         register_with_cudart = register_with_cudart,
+        # The MSVC toolchain has a placeholder for objcopy. Use a tool that
+        # understands the COFF objects produced by Windows NVCC.
+        windows_objcopy = select({
+            "@platforms//os:windows": "@llvm-project//llvm:llvm-objcopy",
+            "//conditions:default": None,
+        }),
         features = features,
         visibility = ["//visibility:private"],
         testonly = testonly,
