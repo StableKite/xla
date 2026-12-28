@@ -82,4 +82,5 @@ def repo():
             "//third_party/triton:common/series",
             "//third_party/triton:oss_only/series",
         ],
+        patch_file = ["//third_party/triton:windows_partition_index.patch"],
     )
