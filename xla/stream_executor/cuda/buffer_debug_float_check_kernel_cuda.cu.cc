@@ -46,14 +46,16 @@ namespace stream_executor::gpu {
 // - __nv_bfloat16 and Eigen::bfloat16 are bitwise identical
 // So we can get a constant this way.
 template <>
-__device__ constexpr __nv_bfloat16 kInfinity<__nv_bfloat16> =
-    absl::bit_cast<__nv_bfloat16>(kInfinity<Eigen::bfloat16>);
+__device__ constexpr __nv_bfloat16 Infinity<__nv_bfloat16>() {
+  return absl::bit_cast<__nv_bfloat16>(Infinity<Eigen::bfloat16>());
+}
 // - __half lacks std::numeric_limits specialization, and Eigen::half is not a
 // literal type (non-constexpr constructors), so we construct infinity from raw
 // bits.
 template <>
-__device__ constexpr __half kInfinity<__half> =
-    absl::bit_cast<__half>(uint16_t{0x7C00});
+__device__ constexpr __half Infinity<__half>() {
+  return absl::bit_cast<__half>(uint16_t{0x7C00});
+}
 
 template <>
 __device__ inline bool IsNan(__nv_bfloat16 v) {
