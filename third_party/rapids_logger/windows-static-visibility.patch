@@ -1,0 +1,15 @@
+--- a/include/rapids_logger/logger.hpp
++++ b/include/rapids_logger/logger.hpp
+@@ -24,7 +24,12 @@
+ #include <type_traits>
+ #include <vector>
+ 
++#if defined(_WIN32)
++// Bazel links the logger into the Windows CUDA and PJRT binaries.
++#define RAPIDS_LOGGER_EXPORT
++#else
+ #define RAPIDS_LOGGER_EXPORT __attribute__((visibility("default")))
++#endif
+ 
+ namespace rapids_logger {
+ 

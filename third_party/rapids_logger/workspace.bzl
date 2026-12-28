@@ -46,5 +46,8 @@ def xla_repo():
         # On Windows the root VERSION file shadows the C++ <version> header.
         patch_cmds = ["mv VERSION RAPIDS_LOGGER_VERSION.txt"],
         build_file = "//third_party/rapids_logger:rapids_logger.BUILD",
-        patch_file = ["//third_party/rapids_logger:smoke_test.cc.patch"],
+        patch_file = [
+            "//third_party/rapids_logger:smoke_test.cc.patch",
+            "//third_party/rapids_logger:windows-static-visibility.patch",
+        ],
     )
