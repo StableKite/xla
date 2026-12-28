@@ -46,5 +46,8 @@ def xla_repo():
         # On Windows the root VERSION file shadows the C++ <version> header.
         patch_cmds = ["mv VERSION RMM_VERSION.txt"],
         build_file = "//third_party/rmm:rmm.BUILD",
-        patch_file = ["//third_party/rmm:logger_macros.hpp.patch"],
+        patch_file = [
+            "//third_party/rmm:logger_macros.hpp.patch",
+            "//third_party/rmm:runtime_capabilities.hpp.patch",
+        ],
     )

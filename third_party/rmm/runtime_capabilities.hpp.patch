@@ -1,0 +1,9 @@
+--- a/cpp/include/rmm/detail/runtime_capabilities.hpp
++++ b/cpp/include/rmm/detail/runtime_capabilities.hpp
+@@ -11,5 +11,3 @@
+ #include <cuda_runtime_api.h>
+-
+-#include <dlfcn.h>
+-
++
+ namespace RMM_NAMESPACE {
