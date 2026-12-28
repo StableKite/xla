@@ -43,6 +43,8 @@ def xla_repo():
         sha256 = RAPIDS_LOGGER_SHA256,
         strip_prefix = "rapids-logger-{version}".format(version = RAPIDS_LOGGER_VERSION),
         urls = tf_mirror_urls("https://github.com/rapidsai/rapids-logger/archive/refs/tags/v{version}.tar.gz".format(version = RAPIDS_LOGGER_VERSION)),
+        # On Windows the root VERSION file shadows the C++ <version> header.
+        patch_cmds = ["mv VERSION RAPIDS_LOGGER_VERSION.txt"],
         build_file = "//third_party/rapids_logger:rapids_logger.BUILD",
         patch_file = ["//third_party/rapids_logger:smoke_test.cc.patch"],
     )

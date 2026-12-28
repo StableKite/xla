@@ -43,6 +43,8 @@ def xla_repo():
         sha256 = RMM_SHA256,
         strip_prefix = "rmm-{version}".format(version = RMM_VERSION),
         urls = tf_mirror_urls("https://github.com/rapidsai/rmm/archive/refs/tags/v{version}.tar.gz".format(version = RMM_VERSION)),
+        # On Windows the root VERSION file shadows the C++ <version> header.
+        patch_cmds = ["mv VERSION RMM_VERSION.txt"],
         build_file = "//third_party/rmm:rmm.BUILD",
         patch_file = ["//third_party/rmm:logger_macros.hpp.patch"],
     )
